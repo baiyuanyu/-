@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>本地视频播放器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        h1 {
+            text-align: center;
+            margin-bottom: 24px;
+            font-size: 26px;
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .upload-area {
+            background: #1e293b;
+            border: 2px dashed #475569;
+            border-radius: 12px;
+            padding: 36px;
+            text-align: center;
+            margin-bottom: 24px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .upload-area:hover { border-color: #38bdf8; background: #1e3a5f; }
+        .upload-area.dragover { border-color: #38bdf8; background: #1e3a5f; }
+        .upload-icon { font-size: 40px; margin-bottom: 10px; }
+        .upload-text { font-size: 16px; color: #94a3b8; }
+        .upload-hint { font-size: 12px; color: #64748b; margin-top: 6px; }
+        #fileInput { display: none; }
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            gap: 24px;
+        }
+        .video-section { min-width: 0; }
+        .video-container {
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            aspect-ratio: 16 / 9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .video-container video { width: 100%; height: 100%; object-fit: contain; }
+        .video-placeholder { color: #475569; text-align: center; }
+        .video-placeholder-icon { font-size: 56px; margin-bottom: 10px; }
+        .video-title {
+            margin-top: 14px;
+            font-size: 16px;
+            font-weight: 500;
+            word-break: break-all;
+        }
+        .info-panel {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 18px;
+            height: fit-content;
+        }
+        .info-section { margin-bottom: 18px; }
+        .info-section:last-child { margin-bottom: 0; }
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #38bdf8;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 7px 0;
+            font-size: 13px;
+            border-bottom: 1px solid #273449;
+        }
+        .info-row:last-child { border-bottom: none; }
+        .info-label { color: #94a3b8; }
+        .info-value { color: #e2e8f0; font-weight: 500; text-align: right; word-break: break-all; max-width: 55%; }
+        @media (max-width: 960px) {
+            .main-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 600px) {
+            body { padding: 12px; }
+            h1 { font-size: 20px; }
+            .upload-area { padding: 24px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎬 本地视频播放器</h1>
+
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">📤</div>
+            <div class="upload-text">点击或拖拽本地视频文件到此处</div>
+            <div class="upload-hint">视频仅在本地播放，不会上传到服务器</div>
+            <input type="file" id="fileInput" accept="video/*">
+        </div>
+
+        <div class="main-grid">
+            <div class="video-section">
+                <div class="video-container">
+                    <div class="video-placeholder" id="videoPlaceholder">
+                        <div class="video-placeholder-icon">🎥</div>
+                        <div>选择视频后开始播放</div>
+                    </div>
+                    <video id="videoPlayer" controls style="display: none;"></video>
+                </div>
+                <div class="video-title" id="videoTitle" style="display: none;"></div>
+            </div>
+
+            <div class="info-panel">
+                <div class="info-section">
+                    <div class="section-title">📁 文件信息</div>
+                    <div class="info-row"><span class="info-label">文件名</span><span class="info-value" id="fileName">-</span></div>
+                    <div class="info-row"><span class="info-label">文件大小</span><span class="info-value" id="fileSize">-</span></div>
+                    <div class="info-row"><span class="info-label">文件类型</span><span class="info-value" id="fileType">-</span></div>
+                </div>
+                <div class="info-section">
+                    <div class="section-title">🎞️ 视频信息</div>
+                    <div class="info-row"><span class="info-label">分辨率</span><span class="info-value" id="resolution">-</span></div>
+                    <div class="info-row"><span class="info-label">视频时长</span><span class="info-value" id="duration">-</span></div>
+                    <div class="info-row"><span class="info-label">清晰度等级</span><span class="info-value" id="quality">-</span></div>
+                </div>
+                <div class="info-section">
+                    <div class="section-title">⏱️ 实时播放</div>
+                    <div class="info-row"><span class="info-label">当前时间</span><span class="info-value" id="currentTime">00:00</span></div>
+                    <div class="info-row"><span class="info-label">剩余时间</span><span class="info-value" id="remainingTime">00:00</span></div>
+                    <div class="info-row"><span class="info-label">播放进度</span><span class="info-value" id="progress">0%</span></div>
+                    <div class="info-row"><span class="info-label">播放状态</span><span class="info-value" id="playStatus">未播放</span></div>
+                    <div class="info-row"><span class="info-label">音量</span><span class="info-value" id="volumeLevel">100%</span></div>
+                    <div class="info-row"><span class="info-label">播放速度</span><span class="info-value" id="playbackRate">1x</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var uploadArea = document.getElementById('uploadArea');
+        var fileInput = document.getElementById('fileInput');
+        var videoPlayer = document.getElementById('videoPlayer');
+        var videoPlaceholder = document.getElementById('videoPlaceholder');
+        var videoTitle = document.getElementById('videoTitle');
+
+        uploadArea.addEventListener('click', function() { fileInput.click(); });
+
+        uploadArea.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        uploadArea.addEventListener('dragleave', function() {
+            uploadArea.classList.remove('dragover');
+        });
+        uploadArea.addEventListener('drop', function(e) {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            var file = e.dataTransfer.files[0];
+            if (file && file.type.indexOf('video/') === 0) loadVideo(file);
+        });
+
+        fileInput.addEventListener('change', function(e) {
+            var file = e.target.files[0];
+            if (file) loadVideo(file);
+        });
+
+        function loadVideo(file) {
+            var url = URL.createObjectURL(file);
+            videoPlayer.src = url;
+            videoPlayer.style.display = 'block';
+            videoPlaceholder.style.display = 'none';
+            videoTitle.style.display = 'block';
+            videoTitle.textContent = file.name;
+
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatSize(file.size);
+            document.getElementById('fileType').textContent = file.type || '未知';
+        }
+
+        videoPlayer.addEventListener('loadedmetadata', function() {
+            var w = videoPlayer.videoWidth;
+            var h = videoPlayer.videoHeight;
+            document.getElementById('resolution').textContent = w + ' × ' + h;
+            document.getElementById('duration').textContent = formatTime(videoPlayer.duration);
+            document.getElementById('quality').textContent = getQualityLabel(w, h);
+        });
+
+        videoPlayer.addEventListener('timeupdate', function() {
+            document.getElementById('currentTime').textContent = formatTime(videoPlayer.currentTime);
+            document.getElementById('remainingTime').textContent = formatTime(videoPlayer.duration - videoPlayer.currentTime);
+            var p = (videoPlayer.currentTime / videoPlayer.duration * 100).toFixed(1);
+            document.getElementById('progress').textContent = p + '%';
+        });
+
+        videoPlayer.addEventListener('play', function() { document.getElementById('playStatus').textContent = '播放中'; });
+        videoPlayer.addEventListener('pause', function() { document.getElementById('playStatus').textContent = '已暂停'; });
+        videoPlayer.addEventListener('ended', function() { document.getElementById('playStatus').textContent = '已结束'; });
+        videoPlayer.addEventListener('volumechange', function() {
+            document.getElementById('volumeLevel').textContent = Math.round(videoPlayer.volume * 100) + '%';
+        });
+        videoPlayer.addEventListener('ratechange', function() {
+            document.getElementById('playbackRate').textContent = videoPlayer.playbackRate + 'x';
+        });
+
+        function formatSize(bytes) {
+            if (!bytes) return '未知';
+            var units = ['B', 'KB', 'MB', 'GB'];
+            var i = 0;
+            while (bytes >= 1024 && i < units.length - 1) {
+                bytes = bytes / 1024;
+                i = i + 1;
+            }
+            return bytes.toFixed(2) + ' ' + units[i];
+        }
+
+        function formatTime(sec) {
+            if (isNaN(sec)) return '00:00';
+            var h = Math.floor(sec / 3600);
+            var m = Math.floor((sec % 3600) / 60);
+            var s = Math.floor(sec % 60);
+            if (h > 0) {
+                return h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+            }
+            return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        }
+
+        function getQualityLabel(w, h) {
+            var p = w * h;
+            if (p >= 3840 * 2160) return '4K 超高清';
+            if (p >= 2560 * 1440) return '2K 超清';
+            if (p >= 1920 * 1080) return '1080P 全高清';
+            if (p >= 1280 * 720) return '720P 高清';
+            if (p >= 854 * 480) return '480P 标清';
+            return '流畅';
+        }
+    </script>
+</body>
+</html>
